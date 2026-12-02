@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F2F4F7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="دفتر حساب">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>دفتر حساب</title>
+<style>
+/* Phone-first ledger: total on top, one card per budget section, and a fixed entry bar at the bottom where "B-200000" is typed. */
+:root{
+  --font:'Vazirmatn',Tahoma,system-ui,sans-serif;
+  --mono:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;
+  --bg:#F2F4F7; --surface:#FFFFFF; --surface2:#E8ECF1; --ink:#141C26; --muted:#5A6676; --line:#D8DEE6;
+  --accent:#2547D0; --on-accent:#FFFFFF; --pos:#13783A; --neg:#C12B1E;
+  --c1:#2F5BEA; --c2:#0E8F83; --c3:#2E8B3D; --c4:#B7791F; --c5:#D9622B; --c6:#D03A3A; --c7:#C2428A; --c8:#7A4FD6; --c9:#5B6B7C;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1218; --surface:#151C24; --surface2:#1E2832; --ink:#E7ECF2; --muted:#9AA7B6; --line:#2A3541;
+    --accent:#8CA3FF; --on-accent:#0D1218; --pos:#6FD58F; --neg:#FF8C80;
+    --c1:#8CA6FF; --c2:#4FD1C5; --c3:#7BD88F; --c4:#F2B84B; --c5:#FF9A62; --c6:#FF8585; --c7:#F28BC4; --c8:#B79CFF; --c9:#A9B6C4;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D1218; --surface:#151C24; --surface2:#1E2832; --ink:#E7ECF2; --muted:#9AA7B6; --line:#2A3541;
+  --accent:#8CA3FF; --on-accent:#0D1218; --pos:#6FD58F; --neg:#FF8C80;
+  --c1:#8CA6FF; --c2:#4FD1C5; --c3:#7BD88F; --c4:#F2B84B; --c5:#FF9A62; --c6:#FF8585; --c7:#F28BC4; --c8:#B79CFF; --c9:#A9B6C4;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:400 15px/1.7 var(--font); -webkit-text-size-adjust:100%;
+  padding-block:18px 0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:720px;margin-inline:auto}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{width:1.25em;height:1.25em;flex:none}
+h1,h2,h3{margin:0;font-weight:700}
+.num{direction:ltr;unicode-bidi:isolate;display:inline-block;font-variant-numeric:tabular-nums}
+.pos{color:var(--pos)} .neg{color:var(--neg)}
+small{color:var(--muted);font-size:.78rem}
+
+/* header */
+.titlebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.titlebar h1{font-size:1.1rem}
+.sync{font-size:.74rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;background:var(--surface)}
+.sync.err{color:var(--neg);border-color:var(--neg)}
+.lbl{color:var(--muted);font-size:.82rem}
+.total{display:flex;align-items:baseline;gap:8px;font-size:2.15rem;font-weight:700;line-height:1.3;margin-top:2px}
+.total small{font-size:.85rem;font-weight:500}
+.stats{display:flex;gap:28px;margin-top:6px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.stats div{display:flex;flex-direction:column;line-height:1.5}
+.stats span{color:var(--muted);font-size:.78rem}
+.stats b{font-weight:600}
+
+main{padding-bottom:230px}
+.sec-h{font-size:.88rem;color:var(--muted);font-weight:600;margin:22px 0 10px}
+.row-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.row-h .sec-h{margin-bottom:10px}
+.link{background:none;border:0;color:var(--accent);padding:4px 0;font-size:.82rem;font-weight:600}
+
+/* how-to */
+.howto{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.howto b{display:block;margin-bottom:4px}
+.howto p{margin:4px 0;color:var(--muted);font-size:.88rem}
+.howto ul{margin:6px 0;padding:0;list-style:none;display:grid;gap:4px;font-size:.9rem}
+.howto code,.code{font-family:var(--mono);direction:ltr;unicode-bidi:isolate;display:inline-block}
+.howto code{background:var(--surface2);border-radius:6px;padding:0 7px;font-size:.88rem}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{
+  --c:var(--accent);
+  text-align:start;display:flex;flex-direction:column;gap:2px;
+  background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px 14px;min-width:0;
+}
+.card:active{background:var(--surface2)}
+.card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.chip{
+  --c:var(--accent);
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:var(--c);
+  background:var(--surface2);background:color-mix(in srgb,var(--c) 15%,var(--surface));
+}
+.chip.sm{width:32px;height:32px;border-radius:9px}
+.chip.sm svg{width:1.05em;height:1.05em}
+.chip.lg{width:46px;height:46px;border-radius:13px}
+.chip.lg svg{width:1.5em;height:1.5em}
+.code{
+  font-size:.78rem;font-weight:700;color:var(--c,var(--muted));letter-spacing:.04em;
+  border:1px solid var(--line);border-radius:7px;padding:0 7px;line-height:1.55;background:var(--bg);
+}
+.card-name{font-weight:600;font-size:.95rem;overflow-wrap:anywhere}
+.card-bal{font-size:1.15rem;font-weight:700}
+.card-last{font-size:.76rem;color:var(--muted);min-height:1.3em}
+.card.add{
+  align-items:center;justify-content:center;gap:8px;border-style:dashed;background:transparent;color:var(--muted);min-height:132px;
+}
+.card.add .chip{background:var(--surface2);color:var(--muted)}
+
+/* recent */
+.rows{list-style:none;margin:0;padding:0}
+.row{--c:var(--accent);display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row .main{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.45}
+.row .main small{overflow-wrap:anywhere}
+.row .amt{font-weight:600}
+.x{background:none;border:0;color:var(--muted);padding:6px;border-radius:8px;display:grid;place-items:center}
+.x svg{width:1.05em;height:1.05em}
+.empty{color:var(--muted);font-size:.9rem;margin:6px 0}
+
+/* entry bar */
+.bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:5;
+  background:var(--surface);border-top:1px solid var(--line);
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+}
+.bar-in{max-width:720px;margin-inline:auto}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.qchip{
+  --c:var(--accent);flex:none;display:inline-flex;align-items:center;gap:6px;
+  border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 11px 3px 9px;font-size:.82rem;
+}
+.qchip svg{width:1em;height:1em;color:var(--c)}
+.qchip b{font-family:var(--mono);font-size:.8rem;color:var(--c)}
+.preview{min-height:1.6em;font-size:.84rem;color:var(--muted);margin-bottom:6px;overflow-wrap:anywhere}
+.preview .bad{color:var(--neg)}
+.entry-row{display:flex;gap:8px;align-items:stretch}
+.entry-row input{flex:1;min-width:0;text-align:left}
+.sgn{
+  width:44px;border:1px solid var(--line);background:var(--bg);border-radius:12px;font-size:1.3rem;font-weight:600;line-height:1;
+}
+input{
+  font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);
+  border-radius:12px;padding:10px 13px;width:100%;min-width:0;
+}
+input::placeholder{color:var(--muted);opacity:.7}
+.primary{
+  background:var(--accent);color:var(--on-accent);border:0;border-radius:12px;padding:10px 20px;font-weight:700;
+}
+.ghost{background:none;border:1px solid var(--line);border-radius:10px;padding:5px 12px;font-size:.84rem}
+.ghost.icon{padding:6px;display:grid;place-items:center}
+.danger{background:none;border:1px solid var(--neg);color:var(--neg);border-radius:12px;padding:10px 16px;font-weight:600}
+
+/* toast */
+.toast-wrap{position:fixed;left:0;right:0;top:0;z-index:40;display:flex;justify-content:center;pointer-events:none;
+  padding:calc(10px + env(safe-area-inset-top,0px)) 16px 0}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);
+  border-radius:12px;padding:9px 14px;font-size:.88rem;max-width:100%}
+.toast button{background:none;border:0;color:var(--bg);font-weight:700;text-decoration:underline;padding:0}
+
+/* sheet */
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.backdrop{position:absolute;inset:0;background:rgba(8,12,18,.55)}
+.sheet{
+  position:relative;width:100%;max-width:560px;max-height:92%;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--surface);border-radius:20px 20px 0 0;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+}
+.sheet:focus{outline:none}
+.s-head{display:flex;align-items:center;gap:12px}
+.s-title{flex:1;min-width:0}
+.s-title h2{font-size:1.1rem;overflow-wrap:anywhere}
+.s-bal{margin:16px 0 12px}
+.big{display:flex;align-items:baseline;gap:8px;font-size:1.9rem;font-weight:700;line-height:1.3}
+.big small{font-size:.82rem;font-weight:500}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:.84rem;color:var(--muted);margin:10px 0}
+label.f input{color:var(--ink)}
+.addform{display:grid;gap:8px;margin:14px 0 6px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+.addform input{background:var(--surface)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.seg button{background:none;border:0;padding:9px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--accent);color:var(--on-accent)}
+.s-list-h{font-size:.88rem;color:var(--muted);margin:18px 0 4px;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.picker{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.pick{--c:var(--accent);width:42px;height:42px;border-radius:11px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;color:var(--ink)}
+.pick.on{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+.swatch{--c:var(--accent);width:34px;height:34px;border-radius:50%;border:2px solid var(--surface);background:var(--c);box-shadow:0 0 0 1px var(--line)}
+.swatch.on{box-shadow:0 0 0 2px var(--accent)}
+.err{color:var(--neg);font-size:.84rem;min-height:1.4em}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.actions .ghost{padding:10px 16px;border-radius:12px;font-size:1rem}
+@media (prefers-reduced-motion: no-preference){
+  .card,.qchip,.pick{transition:background .15s}
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="titlebar"><h1>دفتر حساب</h1><span id="sync" class="sync"></span></div>
+    <div id="hero"></div>
+  </header>
+  <main>
+    <section id="howto"></section>
+    <section>
+      <h2 class="sec-h">بخش‌ها</h2>
+      <div id="grid" class="grid"></div>
+    </section>
+    <section>
+      <div class="row-h"><h2 class="sec-h">آخرین ثبت‌ها</h2><button id="csvBtn" class="link" data-a="csv" hidden>خروجی CSV برای اکسل</button></div>
+      <div id="recent"></div>
+    </section>
+  </main>
+</div>
+
+<form id="entryForm" class="bar" autocomplete="off">
+  <div class="bar-in">
+    <div id="chips" class="chips"></div>
+    <div id="preview" class="preview" aria-live="polite"></div>
+    <div class="entry-row">
+      <button type="button" class="sgn" data-a="sign" data-sg="+" aria-label="اضافه کردن">+</button>
+      <button type="button" class="sgn" data-a="sign" data-sg="-" aria-label="کم کردن">−</button>
+      <input id="entry" dir="ltr" type="text" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="B-200000" aria-label="کد بخش، علامت و مبلغ">
+      <button class="primary" type="submit">ثبت</button>
+    </div>
+  </div>
+</form>
+
+<div class="toast-wrap"><div id="toast" class="toast" hidden></div></div>
+<div id="overlay" class="overlay" hidden>
+  <div class="backdrop" data-a="close"></div>
+  <div id="sheet" class="sheet" role="dialog" aria-modal="true" tabindex="-1"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+document.documentElement.lang='fa';
+document.documentElement.dir='rtl';
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='daftar-hesab-v1';
+
+/* ---------- icons ---------- */
+const ICONS={
+  home:'M3 11l9-8 9 8v10H3z M9 21v-6h6v6',
+  food:'M7 3v7 M4 3v5a3 3 0 0 0 6 0V3 M7 11v10 M18 3c-2.2 1.6-3.2 4.4-3.2 8H18v10',
+  car:'M4 16v-5l2-5h12l2 5v5 M3 16h18 M4 16v3h3v-3 M17 16v3h3v-3 M6.5 11h11',
+  ring:'M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12z M8.5 8.5L10 4h4l1.5 4.5',
+  fuel:'M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16 M4 21h12 M5 10h10 M15 8h2.5a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V9l-3-3',
+  health:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
+  cart:'M3 4h3l2.2 11h10.3l2-8H7 M9.5 20h.01 M17.5 20h.01',
+  bolt:'M13 2L4 14h7l-1 8 9-12h-7z',
+  book:'M4 4h16v14H7a3 3 0 0 0-3 3z M4 18V4',
+  gift:'M3 8h18v4H3z M5 12v9h14v-9 M12 8v13 M12 8C10 3.5 6 4.5 7.5 8 M12 8c2-4.5 6-3.5 4.5 0',
+  plane:'M2 12l20-8-6 16-4-7z M22 4L12 13',
+  wallet:'M3 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 7l3-3h11 M16.5 14h.01',
+  star:'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+  x:'M6 6l12 12 M18 6L6 18',
+  plus:'M12 5v14 M5 12h14'
+};
+const ICON_CHOICES=['home','food','car','ring','fuel','health','cart','bolt','book','gift','plane','wallet','star'];
+const ICON_LABEL={home:'خانه',food:'غذا',car:'ماشین',ring:'حلقه',fuel:'بنزین',health:'درمان',cart:'خرید',bolt:'قبض',book:'کتاب',gift:'هدیه',plane:'سفر',wallet:'کیف پول',star:'ستاره'};
+const COLORS=['c1','c2','c3','c4','c5','c6','c7','c8','c9'];
+const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]||ICONS.star}"/></svg>`;
+
+/* ---------- numbers ---------- */
+const nf=new Intl.NumberFormat('fa-IR');
+const fmt=n=>nf.format(Math.abs(n));
+const faPlain=n=>(n<0?'-':'')+Math.abs(n).toLocaleString('fa-IR',{useGrouping:false});
+const toLatin=s=>String(s).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+function parseNum(str){
+  const s=toLatin(str).replace(/[−–—‒‎‏]/g,'-').replace(/[,٬،\s]/g,'');
+  return /^-?\d+(\.\d+)?$/.test(s)?Number(s):NaN;
+}
+const dfDay=new Intl.DateTimeFormat('fa-IR',{day:'numeric',month:'long'});
+const dfTime=new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit',hour12:false});
+const dateStr=t=>dfDay.format(t)+' · '+dfTime.format(t);
+const sgn=n=>n<0?'−':'+';
+const uid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
+const normCode=c=>String(c).replace(/ي/g,'ی').replace(/ك/g,'ک').toLowerCase();
+
+/* ---------- state ---------- */
+function makeDefault(){
+  const mk=(name,code,ic,color)=>({id:uid(),name,code,icon:ic,color,init:0});
+  return {v:1,u:0,entries:[],sections:[
+    mk('خرید خانه','K','home','c1'),
+    mk('خرید غذا','G','food','c5'),
+    mk('ماشین','M','car','c9'),
+    mk('قسط وام ازدواج','V','ring','c7'),
+    mk('بنزین','B','fuel','c4'),
+    mk('پس‌انداز درمانی','P','health','c2')
+  ]};
+}
+const cleanId=x=>String(x==null?'':x).replace(/[^a-zA-Z0-9_-]/g,'');
+function normalize(d){
+  const out={v:1,u:Number(d&&d.u)||0,sections:[],entries:[]};
+  const seen=new Set();
+  ((d&&d.sections)||[]).forEach(s=>{
+    let id=cleanId(s&&s.id)||uid(); while(seen.has(id)) id=uid(); seen.add(id);
+    out.sections.push({id,name:String(s.name||'بدون نام').slice(0,40),code:String(s.code||'?').slice(0,2),
+      icon:ICONS[s.icon]&&ICON_CHOICES.includes(s.icon)?s.icon:'star',
+      color:COLORS.includes(s.color)?s.color:'c1',init:Number.isFinite(Number(s.init))?Number(s.init):0});
+  });
+  ((d&&d.entries)||[]).forEach(e=>{
+    const sid=cleanId(e&&e.s); const a=Number(e&&e.a);
+    if(!seen.has(sid)||!Number.isFinite(a)) return;
+    out.entries.push({id:cleanId(e.id)||uid(),s:sid,a,t:Number(e.t)||0,n:String(e.n||'').slice(0,80)});
+  });
+  return out;
+}
+function loadLocal(){
+  try{const raw=localStorage.getItem(KEY); if(raw){const d=normalize(JSON.parse(raw)); if(d.sections.length) return d;}}catch(e){}
+  return null;
+}
+let state=loadLocal()||makeDefault();
+const secById=id=>state.sections.find(s=>s.id===id);
+const bal=s=>s.init+state.entries.reduce((a,e)=>e.s===s.id?a+e.a:a,0);
+const lastEntry=id=>{let r=null;state.entries.forEach(e=>{if(e.s===id&&(!r||e.t>=r.t))r=e;});return r;};
+const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
+
+/* ---------- persistence ---------- */
+let docRef=null, ready=false, saveTimer=null, chain=Promise.resolve(), warned=false;
+function setSync(kind){
+  const el=$('#sync');
+  const map={local:'ذخیره فقط روی همین دستگاه',cloud:'ذخیره روی حساب شما',slow:'اتصال برقرار نشد؛ ذخیره محلی',err:'خطا در ذخیره‌سازی'};
+  el.textContent=map[kind]||''; el.classList.toggle('err',kind==='err');
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+  if(!docRef||!ready) return;
+  clearTimeout(saveTimer); saveTimer=setTimeout(flush,350);
+}
+function flush(){
+  saveTimer=null;
+  const body=JSON.parse(JSON.stringify(state));
+  if(!warned&&JSON.stringify(body).length>240000){warned=true;toast('حجم داده‌ها زیاد شده؛ ثبت‌های قدیمی را پاک کن.');}
+  chain=chain.then(()=>docRef.set(body)).then(()=>setSync('cloud'),()=>setSync('err'));
+}
+async function connect(){
+  const c=window.claude; if(!c||!c.use){setSync('local');return;}
+  let db=null,user=null;
+  try{[db,user]=await Promise.all([c.use('db'),c.use('user')]);}catch(e){}
+  if(!db||!user){setSync('local');return;}
+  let id=null; try{id=await user.id();}catch(e){}
+  if(!id){setSync('local');return;}
+  docRef=db.collection('data/users/'+id).doc('budget');
+  const slow=setTimeout(()=>setSync('slow'),10000);
+  docRef.onSnapshot(snap=>{
+    if(snap.metadata.hasPendingWrites) return;
+    const d=snap.exists?snap.data():null;
+    const remote=d&&Array.isArray(d.sections)?normalize(d):null;
+    if(!ready){
+      if(snap.metadata.fromCache&&!remote) return;
+      if(snap.metadata.fromCache) return;
+      clearTimeout(slow); ready=true;
+      if(remote&&remote.u>=state.u){ if(canon(remote)!==canon(state)){state=remote;try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}renderAll();} setSync('cloud'); }
+      else { flush(); }
+    } else if(remote&&remote.u>state.u&&!saveTimer){
+      state=remote;try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}renderAll();setSync('cloud');
+    }
+  },()=>setSync('err'));
+}
+
+/* ---------- mutate + undo ---------- */
+let toastT=null, undoFn=null;
+function toast(msg,undo){
+  const el=$('#toast'); clearTimeout(toastT); undoFn=undo||null;
+  el.innerHTML=`<span>${esc(msg)}</span>${undo?'<button type="button" data-a="undo">بازگردانی</button>':''}`;
+  el.hidden=false; toastT=setTimeout(()=>{el.hidden=true;},6000);
+}
+function mutate(fn,msg){
+  const prev=JSON.stringify(state);
+  fn(); state.u=Date.now(); save(); renderAll();
+  toast(msg,()=>{state=normalize(JSON.parse(prev)); state.u=Date.now(); save(); renderAll();});
+}
+
+/* ---------- entry parsing ---------- */
+const findSec=code=>state.sections.find(s=>normCode(s.code)===normCode(code));
+function parseEntry(raw){
+  const s=toLatin(raw).replace(/[−–—‒]/g,'-').trim();
+  if(!s) return {kind:'empty'};
+  const m=s.match(/^([^\s+\-\d]{1,3})\s*([+\-])\s*(\d[\d,٬،]*)\s*(.*)$/);
+  if(m){
+    const sec=findSec(m[1]); if(!sec) return {kind:'bad-code',code:m[1]};
+    const amt=parseInt(m[3].replace(/[,٬،]/g,''),10);
+    if(!amt) return {kind:'zero'};
+    return {kind:'ok',sec,a:m[2]==='-'?-amt:amt,note:m[4].slice(0,80)};
+  }
+  const ns=s.match(/^([^\s+\-\d]{1,3})\s*\d/);
+  if(ns) return findSec(ns[1])?{kind:'nosign'}:{kind:'bad-code',code:ns[1]};
+  const c=s.match(/^([^\s+\-\d]{1,3})\s*([+\-]?)$/);
+  if(c){const sec=findSec(c[1]);return sec?{kind:'need-amount',sec}:{kind:'bad-code',code:c[1]};}
+  return {kind:'format'};
+}
+const entryEl=()=>$('#entry');
+function updatePreview(){
+  const p=$('#preview'); const r=parseEntry(entryEl().value);
+  const ex=state.sections[0]?state.sections[0].code:'B';
+  if(r.kind==='empty') p.innerHTML=`نمونه: <span class="num">${esc(ex)}-200000</span> یعنی ۲۰۰٬۰۰۰ کم شود`;
+  else if(r.kind==='need-amount') p.textContent=`«${r.sec.name}» · حالا + یا − و مبلغ را بنویس`;
+  else if(r.kind==='bad-code') p.innerHTML=`<span class="bad">بخشی با کد «${esc(r.code)}» نیست</span>`;
+  else if(r.kind==='nosign'||r.kind==='format') p.innerHTML='<span class="bad">بعد از کد، علامت + یا − بگذار</span>';
+  else if(r.kind==='zero') p.innerHTML='<span class="bad">مبلغ باید بیشتر از صفر باشد</span>';
+  else {
+    const after=bal(r.sec)+r.a;
+    p.innerHTML=`${esc(r.sec.name)}: ${r.a<0?'کم می‌شود':'اضافه می‌شود'} <b class="num ${r.a<0?'neg':'pos'}">${fmt(r.a)}</b> ← موجودی بعدی <b class="num ${after<0?'neg':''}">${after<0?'−':''}${fmt(after)}</b>`;
+  }
+}
+function applyPrefix(code,sign){
+  const inp=entryEl(); const v=inp.value;
+  const m=v.match(/^\s*[^\s+\-−–\d]{0,3}\s*([+\-−–]?)\s*/);
+  const rest=v.slice(m?m[0].length:0);
+  const sg=sign||(m&&m[1]?(m[1]==='+'?'+':'-'):'-');
+  inp.value=code+sg+rest; inp.focus();
+  const L=inp.value.length; try{inp.setSelectionRange(L,L);}catch(e){}
+  updatePreview();
+}
+function submitBar(e){
+  e.preventDefault();
+  const r=parseEntry(entryEl().value);
+  if(r.kind!=='ok'){updatePreview();return;}
+  mutate(()=>{state.entries.push({id:uid(),s:r.sec.id,a:r.a,t:Date.now(),n:r.note});},
+    `${r.sec.name}: ${r.a<0?'−':'+'}${fmt(r.a)} ثبت شد`);
+  entryEl().value=''; updatePreview();
+}
+
+/* ---------- render: main ---------- */
+function renderHero(){
+  const total=state.sections.reduce((a,s)=>a+bal(s),0);
+  let inc=0,out=0; state.entries.forEach(e=>{if(e.a>0)inc+=e.a;else out-=e.a;});
+  $('#hero').innerHTML=
+   `<div class="lbl" style="margin-top:10px">جمع موجودی همه بخش‌ها</div>
+    <div class="total ${total<0?'neg':''}"><span class="num">${total<0?'−':''}${fmt(total)}</span><small>تومان</small></div>
+    <div class="stats"><div><span>واریز ثبت‌شده</span><b class="num pos">+${fmt(inc)}</b></div><div><span>برداشت ثبت‌شده</span><b class="num neg">−${fmt(out)}</b></div></div>`;
+}
+function renderHowto(){
+  const el=$('#howto');
+  if(state.entries.length){el.innerHTML='';return;}
+  const a=state.sections[0], b=state.sections[1]||state.sections[0];
+  if(!a){el.innerHTML='';return;}
+  el.innerHTML=`<div class="howto"><b>چطور ثبت کنم؟</b>
+    <p>اول روی هر بخش بزن و «رقم اولیه» را وارد کن. بعد از نوار پایین، کد بخش + علامت + مبلغ را بنویس:</p>
+    <ul>
+      <li><code>${esc(a.code)}-200000</code> ← ۲۰۰٬۰۰۰ از «${esc(a.name)}» کم می‌شود</li>
+      <li><code>${esc(b.code)}+5000000</code> ← ۵٬۰۰۰٬۰۰۰ به «${esc(b.name)}» اضافه می‌شود</li>
+    </ul></div>`;
+}
+function renderGrid(){
+  $('#grid').innerHTML=state.sections.map(s=>{
+    const b=bal(s), l=lastEntry(s.id);
+    return `<button type="button" class="card" data-a="open" data-id="${esc(s.id)}" style="--c:var(--${s.color})">
+      <div class="card-top"><span class="chip">${icon(s.icon)}</span><span class="code">${esc(s.code)}</span></div>
+      <div class="card-name">${esc(s.name)}</div>
+      <div class="card-bal ${b<0?'neg':''}"><span class="num">${b<0?'−':''}${fmt(b)}</span></div>
+      <div class="card-last">${l?`آخرین: <span class="num ${l.a<0?'neg':'pos'}">${sgn(l.a)}${fmt(l.a)}</span>`:'هنوز ثبتی نیست'}</div>
+    </button>`;
+  }).join('')+`<button type="button" class="card add" data-a="new"><span class="chip">${icon('plus')}</span><span>بخش جدید</span></button>`;
+}
+function renderRecent(){
+  const list=state.entries.slice().sort((a,b)=>b.t-a.t).slice(0,8);
+  const el=$('#recent');
+  if(!list.length){el.innerHTML='<p class="empty">هنوز چیزی ثبت نشده.</p>';return;}
+  el.innerHTML='<ul class="rows">'+list.map(e=>{
+    const s=secById(e.s);
+    return `<li class="row" style="--c:var(--${s.color})"><span class="chip sm">${icon(s.icon)}</span>
+      <div class="main"><b>${esc(s.name)}</b><small>${e.n?esc(e.n)+' · ':''}${dateStr(e.t)}</small></div>
+      <span class="num amt ${e.a<0?'neg':'pos'}">${sgn(e.a)}${fmt(e.a)}</span>
+      <button type="button" class="x" data-a="del" data-id="${esc(e.id)}" aria-label="حذف این ثبت">${icon('x')}</button></li>`;
+  }).join('')+'</ul>';
+}
+function renderChips(){
+  $('#chips').innerHTML=state.sections.map(s=>
+    `<button type="button" class="qchip" data-a="chip" data-code="${esc(s.code)}" style="--c:var(--${s.color})">${icon(s.icon)}<span>${esc(s.name)}</span><b>${esc(s.code)}</b></button>`).join('');
+}
+function renderAll(){renderHero();renderHowto();renderGrid();renderRecent();renderChips();updatePreview();renderSheet();}
+
+/* ---------- sheet ---------- */
+let sheetView=null, sheetSign='-', draft={icon:'star',color:'c1'}, delArmed=false, lastKey='';
+function secSheet(s){
+  const b=bal(s);
+  const list=state.entries.filter(e=>e.s===s.id).sort((a,b2)=>b2.t-a.t);
+  return `<div class="s-head" style="--c:var(--${s.color})">
+      <span class="chip lg">${icon(s.icon)}</span>
+      <div class="s-title"><h2>${esc(s.name)}</h2><span class="code">${esc(s.code)}</span></div>
+      <button type="button" class="ghost" data-a="edit">ویرایش</button>
+      <button type="button" class="ghost icon" data-a="close" aria-label="بستن">${icon('x')}</button>
+    </div>
+    <div class="s-bal"><div class="lbl">موجودی فعلی</div>
+      <div class="big ${b<0?'neg':''}"><span class="num">${b<0?'−':''}${fmt(b)}</span><small>تومان</small></div></div>
+    <label class="f" for="sInit">رقم اولیه این بخش<input id="sInit" inputmode="numeric" dir="ltr" value="${faPlain(s.init)}"></label>
+    <form id="sheetAdd" class="addform" autocomplete="off">
+      <div class="seg" role="group" aria-label="نوع ثبت">
+        <button type="button" data-a="seg" data-sg="-" class="${sheetSign==='-'?'on':''}">− کم کن</button>
+        <button type="button" data-a="seg" data-sg="+" class="${sheetSign==='+'?'on':''}">+ اضافه کن</button>
+      </div>
+      <input id="sAmt" inputmode="numeric" dir="ltr" placeholder="مبلغ" aria-label="مبلغ" required>
+      <input id="sNote" placeholder="توضیح (اختیاری)" aria-label="توضیح" maxlength="80">
+      <button class="primary" type="submit">ثبت</button>
+    </form>
+    <div class="s-list-h">ثبت‌های این بخش</div>
+    ${list.length?'<ul class="rows">'+list.map(e=>
+      `<li class="row"><div class="main"><b>${e.n?esc(e.n):'بدون توضیح'}</b><small>${dateStr(e.t)}</small></div>
+       <span class="num amt ${e.a<0?'neg':'pos'}">${sgn(e.a)}${fmt(e.a)}</span>
+       <button type="button" class="x" data-a="del" data-id="${esc(e.id)}" aria-label="حذف این ثبت">${icon('x')}</button></li>`).join('')+'</ul>'
+      :'<p class="empty">هنوز ثبتی برای این بخش نیست.</p>'}`;
+}
+function editSheet(s){
+  const isNew=!s;
+  return `<div class="s-head"><div class="s-title"><h2>${isNew?'بخش جدید':'ویرایش بخش'}</h2></div>
+      <button type="button" class="ghost icon" data-a="close" aria-label="بستن">${icon('x')}</button></div>
+    <form id="secForm" autocomplete="off">
+      <label class="f" for="fName">نام بخش<input id="fName" maxlength="30" value="${isNew?'':esc(s.name)}" placeholder="مثلا: سفر" required></label>
+      <div class="two">
+        <label class="f" for="fCode">کد (۱ یا ۲ حرف)<input id="fCode" dir="ltr" maxlength="2" value="${isNew?'':esc(s.code)}" placeholder="T" required></label>
+        ${isNew?'<label class="f" for="fInit">رقم اولیه<input id="fInit" inputmode="numeric" dir="ltr" value="0"></label>':'<div></div>'}
+      </div>
+      <div class="lbl">نماد</div>
+      <div class="picker" id="iconPick">${ICON_CHOICES.map(n=>`<button type="button" class="pick ${draft.icon===n?'on':''}" data-a="pickIcon" data-v="${n}" aria-label="${ICON_LABEL[n]}" aria-pressed="${draft.icon===n}">${icon(n)}</button>`).join('')}</div>
+      <div class="lbl">رنگ</div>
+      <div class="picker" id="colorPick">${COLORS.map(c=>`<button type="button" class="swatch ${draft.color===c?'on':''}" style="--c:var(--${c})" data-a="pickColor" data-v="${c}" aria-label="رنگ ${c.slice(1)}" aria-pressed="${draft.color===c}"></button>`).join('')}</div>
+      <div id="fErr" class="err" role="alert"></div>
+      <div class="actions">
+        <button class="primary" type="submit">ذخیره</button>
+        <button type="button" class="ghost" data-a="cancelEdit">انصراف</button>
+        ${isNew?'':'<button type="button" class="danger" data-a="delSec">حذف بخش</button>'}
+      </div>
+    </form>`;
+}
+function renderSheet(){
+  const ov=$('#overlay'), sheet=$('#sheet');
+  if(!sheetView){ov.hidden=true;lastKey='';return;}
+  let html,key;
+  if(sheetView.t==='sec'){
+    const s=secById(sheetView.id); if(!s){sheetView=null;ov.hidden=true;return;}
+    html=secSheet(s); key='sec'+s.id;
+  } else {
+    const s=sheetView.id?secById(sheetView.id):null;
+    if(sheetView.id&&!s){sheetView=null;ov.hidden=true;return;}
+    html=editSheet(s); key='edit'+(sheetView.id||'new');
+  }
+  const keep=key===lastKey?sheet.scrollTop:0;
+  sheet.innerHTML=html; ov.hidden=false; sheet.scrollTop=keep;
+  if(key!==lastKey){lastKey=key;sheet.focus({preventScroll:true});}
+}
+function openEdit(id){
+  const s=id?secById(id):null;
+  draft=s?{icon:s.icon,color:s.color}:{icon:'star',color:'c1'};
+  sheetView={t:'edit',id:id||null}; delArmed=false; renderSheet();
+}
+function saveSection(e){
+  e.preventDefault();
+  const name=$('#fName').value.trim();
+  const code=$('#fCode').value.trim().toUpperCase();
+  const err=m=>{$('#fErr').textContent=m;};
+  if(!name) return err('نام بخش را بنویس.');
+  if(!/^[^\s+\-−–\d]{1,2}$/u.test(code)) return err('کد باید ۱ یا ۲ حرف باشد، بدون عدد و علامت.');
+  const editing=sheetView.id;
+  if(state.sections.some(s=>s.id!==editing&&normCode(s.code)===normCode(code))) return err('این کد برای بخش دیگری استفاده شده.');
+  let init=0;
+  if(!editing){init=parseNum($('#fInit').value||'0'); if(isNaN(init)) return err('رقم اولیه معتبر نیست.');}
+  mutate(()=>{
+    if(editing){const s=secById(editing);s.name=name;s.code=code;s.icon=draft.icon;s.color=draft.color;sheetView={t:'sec',id:editing};}
+    else{const id=uid();state.sections.push({id,name,code,icon:draft.icon,color:draft.color,init});sheetView={t:'sec',id};}
+  },editing?'بخش ذخیره شد':'بخش جدید اضافه شد');
+}
+function addFromSheet(e){
+  e.preventDefault();
+  const s=secById(sheetView.id); if(!s) return;
+  const v=parseNum($('#sAmt').value);
+  if(!(v>0)){$('#sAmt').focus();return;}
+  const note=$('#sNote').value.trim().slice(0,80);
+  const a=sheetSign==='-'?-v:v;
+  mutate(()=>{state.entries.push({id:uid(),s:s.id,a,t:Date.now(),n:note});},`${s.name}: ${sgn(a)}${fmt(a)} ثبت شد`);
+}
+
+/* ---------- csv ---------- */
+let downloads=null;
+async function exportCsv(){
+  if(!downloads){toast('ذخیره فایل در این نمایش ممکن نیست.');return;}
+  const safe=v=>/^[=+\-@\t\r]/.test(v)?"'"+v:v;
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const rows=[['بخش','کد','نوع','مبلغ','توضیح','تاریخ']];
+  state.sections.forEach(s=>rows.push([safe(s.name),safe(s.code),'رقم اولیه',s.init,'','']));
+  state.entries.slice().sort((a,b)=>a.t-b.t).forEach(e=>{
+    const s=secById(e.s);
+    rows.push([safe(s.name),safe(s.code),e.a<0?'برداشت':'واریز',e.a,safe(e.n),new Date(e.t).toISOString().slice(0,16).replace('T',' ')]);
+  });
+  try{await downloads.save({filename:'daftar-hesab.csv',data:'﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')});}
+  catch(err){if(!err||err.code!=='declined')toast('ذخیره فایل انجام نشد.');}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]'); if(!t) return;
+  const a=t.dataset.a;
+  if(a==='open'){sheetView={t:'sec',id:t.dataset.id};sheetSign='-';delArmed=false;renderSheet();}
+  else if(a==='new'){openEdit(null);}
+  else if(a==='edit'){openEdit(sheetView.id);}
+  else if(a==='cancelEdit'){sheetView=sheetView.id?{t:'sec',id:sheetView.id}:null;delArmed=false;renderSheet();}
+  else if(a==='close'){sheetView=null;delArmed=false;renderSheet();}
+  else if(a==='seg'){sheetSign=t.dataset.sg;document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.sg===sheetSign));}
+  else if(a==='del'){const id=t.dataset.id;mutate(()=>{state.entries=state.entries.filter(x=>x.id!==id);},'ثبت حذف شد');}
+  else if(a==='delSec'){
+    if(!delArmed){delArmed=true;t.textContent='مطمئنی؟ دوباره بزن';return;}
+    const id=sheetView.id; delArmed=false;
+    mutate(()=>{state.sections=state.sections.filter(s=>s.id!==id);state.entries=state.entries.filter(x=>x.s!==id);sheetView=null;},'بخش حذف شد');
+  }
+  else if(a==='pickIcon'){draft.icon=t.dataset.v;document.querySelectorAll('#iconPick .pick').forEach(b=>{const on=b.dataset.v===draft.icon;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});}
+  else if(a==='pickColor'){draft.color=t.dataset.v;document.querySelectorAll('#colorPick .swatch').forEach(b=>{const on=b.dataset.v===draft.color;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});}
+  else if(a==='chip'){applyPrefix(t.dataset.code);}
+  else if(a==='sign'){
+    const cm=entryEl().value.match(/^\s*([^\s+\-−–\d]{1,3})/);
+    if(cm) applyPrefix(cm[1],t.dataset.sg); else entryEl().focus();
+  }
+  else if(a==='undo'){const f=undoFn;$('#toast').hidden=true;undoFn=null;if(f)f();}
+  else if(a==='csv'){exportCsv();}
+});
+document.addEventListener('submit',e=>{
+  const id=e.target.id;
+  if(id==='entryForm') submitBar(e);
+  else if(id==='sheetAdd') addFromSheet(e);
+  else if(id==='secForm') saveSection(e);
+});
+document.addEventListener('change',e=>{
+  if(e.target.id!=='sInit'||!sheetView||sheetView.t!=='sec') return;
+  const s=secById(sheetView.id); if(!s) return;
+  const v=parseNum(e.target.value);
+  if(isNaN(v)){e.target.value=faPlain(s.init);return;}
+  if(v!==s.init) mutate(()=>{s.init=v;},'رقم اولیه تغییر کرد');
+});
+document.addEventListener('input',e=>{if(e.target.id==='entry') updatePreview();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetView){sheetView=null;renderSheet();}});
+
+/* ---------- start ---------- */
+renderAll();
+setSync('local');
+connect();
+(async()=>{
+  try{const c=window.claude; if(c&&c.use){downloads=await c.use('downloads'); if(downloads) $('#csvBtn').hidden=false;}}catch(e){}
+})();
+})();
+</script>
+
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+</html>
